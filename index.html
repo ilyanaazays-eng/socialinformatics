@@ -108,7 +108,7 @@ h1{margin:6px 0 10px;font:700 clamp(40px,8vw,84px)/.95 var(--f);letter-spacing:-
         <span>3 lives · combos earn bonus points</span>
       </div>
       <div class="cards" id="cards"></div>
-      <div class="foot"><button class="btn" id="bSound">Sound: On</button><span>Questions are based on the Topic 3 notes (I, II, III). Press <kbd>P</kbd> to pause.</span></div>
+      <div class="foot"><button class="btn" id="bSound">Sound: On</button><span>Questions are based on the Topic 3 notes (I, II, III). Press <kbd>P</kbd> to pause.</span><span>No sound on iPhone? Turn off silent mode and raise the volume.</span></div>
       <div id="nogl" hidden>WebGL is not supported by this browser. Try the latest Chrome, Edge or Safari.</div>
     </div>
   </div>
@@ -407,22 +407,66 @@ function burst(pos,color,n){
 }
 
 /* ---------- Audio ---------- */
-let AC=null,muted=false;
-function unlockAudio(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){}}
+let AC=null,master=null,muted=false;
+function unlockAudio(){
+  try{
+    if(!AC){
+      AC=new(window.AudioContext||window.webkitAudioContext)();
+      master=AC.createGain();master.gain.value=.9;
+      const comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination);
+      const b=AC.createBuffer(1,1,22050),src=AC.createBufferSource();src.buffer=b;src.connect(AC.destination);src.start(0);
+    }
+    if(navigator.audioSession)navigator.audioSession.type='playback';
+    if(AC.state!=='running'){const pr=AC.resume();if(pr&&pr.catch)pr.catch(()=>{});}
+  }catch(e){}
+}
+['click','touchend','keydown','pointerup'].forEach(ev=>addEventListener(ev,unlockAudio,{passive:true}));
 function tone(f,d,type,v,delay){
-  if(muted||!AC)return;
+  if(muted||!AC||!master)return;
   try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+(delay||0);
-    o.type=type||'sine';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v||.07,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
-    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);}catch(e){}
+    o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+    g.gain.setValueAtTime(v||.12,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02);}catch(e){}
 }
 function sfx(k){
-  if(k==='move')tone(380,.05,'square',.025);
-  if(k==='good'){tone(660,.14,'triangle',.09);tone(880,.14,'triangle',.09,.09);tone(1175,.22,'triangle',.09,.18);}
-  if(k==='bad'){tone(220,.22,'sawtooth',.07);tone(150,.3,'sawtooth',.07,.12);}
-  if(k==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.09,i*.12));}
-  if(k==='lose'){[392,330,262,196].forEach((f,i)=>tone(f,.3,'sawtooth',.06,i*.16));}
+  if(k==='move')tone(420,.06,'square',.05);
+  if(k==='good'){tone(660,.16,'triangle',.2);tone(880,.16,'triangle',.2,.09);tone(1175,.26,'triangle',.2,.18);}
+  if(k==='bad'){tone(220,.26,'sawtooth',.14);tone(150,.34,'sawtooth',.14,.12);}
+  if(k==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,.28,'triangle',.2,i*.12));}
+  if(k==='lose'){[392,330,262,196].forEach((f,i)=>tone(f,.32,'sawtooth',.12,i*.16));}
 }
-function setSound(m){muted=!m;const t='Sound: '+(muted?'Off':'On');$('#bSound').textContent=t;$('#bSound2').textContent=t;}
+/* background music: looping bass + arpeggio, scheduled slightly ahead of the audio clock */
+const CHORDS=[[220,261.63,329.63],[174.61,220,261.63],[261.63,329.63,392],[196,246.94,293.66]];
+const ARP=[0,1,2,1,2,1,2,1,0,2,1,2,1,2,1,2];
+const MUS={logic:{k:1,w:'triangle',s:.19},social:{k:1.1225,w:'sine',s:.17},number:{k:.8909,w:'triangle',s:.18},mixed:{k:1,w:'sine',s:.18}};
+const mus={on:false,next:0,step:0,timer:null,cfg:MUS.mixed};
+function mnote(f,t,d,type,v){
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02);
+}
+function musicStep(i,t){
+  const c=mus.cfg,ch=CHORDS[Math.floor(i/16)%4],q=i%16;
+  if(q%4===0)mnote(ch[0]/2*c.k,t,c.s*3.2,'square',.07);
+  mnote(ch[ARP[q]]*c.k*(q>=8?2:1),t,c.s*1.6,c.w,.08);
+}
+function musicTick(){
+  if(!AC||!master||!mus.on||muted||state.paused||AC.state!=='running')return;
+  if(mus.next<AC.currentTime-.2)mus.next=AC.currentTime+.05;
+  while(mus.next<AC.currentTime+.35){musicStep(mus.step,mus.next);mus.next+=mus.cfg.s;mus.step++;}
+}
+function musicStart(key){
+  musicStop();if(!AC)return;
+  mus.cfg=MUS[key]||MUS.mixed;mus.on=true;mus.step=0;mus.next=AC.currentTime+.1;
+  mus.timer=setInterval(musicTick,80);
+}
+function musicStop(){mus.on=false;if(mus.timer){clearInterval(mus.timer);mus.timer=null;}}
+function setSound(m){
+  muted=!m;
+  const t='Sound: '+(muted?'Off':'On');$('#bSound').textContent=t;$('#bSound2').textContent=t;
+  if(m)tone(880,.12,'triangle',.2);
+}
 
 /* ---------- Game state ---------- */
 const state={mode:'menu',paused:false,key:'mixed',qs:[],idx:-1,cur:null,lane:1,score:0,lives:3,streak:0,bestStreak:0,right:0,wrong:[],speed:9,wait:0,endTimer:0,endWin:false,toastT:0,t:0};
@@ -454,7 +498,7 @@ function clearGates(){while(gates.length)removeGate(gates[0]);}
 function startGame(key){
   clearGates();
   Object.assign(state,{key,qs:pickQuestions(key),idx:-1,cur:null,lane:1,score:0,lives:3,streak:0,bestStreak:0,right:0,wrong:[],speed:9.2,wait:1.4,endTimer:0,toastT:0,paused:false,t:0});
-  buildEnv(key);
+  buildEnv(key);musicStart(key);
   $('#qworld').textContent=WORLDS[key].title;$('#qtext').textContent='Get ready…';$('#opts').hidden=true;
   setMode('play');updateHud();
   $('#hintbar').hidden=false;
@@ -519,7 +563,7 @@ function resolve(){
   else state.wait=3.0;
 }
 function endGame(){
-  setMode('end');
+  musicStop();setMode('end');
   const total=state.qs.length,acc=total?state.right/total:0;
   const stars=state.endWin?(acc>=.9?3:acc>=.7?2:1):(state.right>=total*.4?1:0);
   const W=WORLDS[state.key];
@@ -541,7 +585,7 @@ function endGame(){
   sfx(state.endWin&&acc>=.7?'win':'lose');
   renderMenu();
 }
-function toMenu(){clearGates();state.paused=false;setMode('menu');buildEnv('mixed');}
+function toMenu(){musicStop();clearGates();state.paused=false;setMode('menu');buildEnv('mixed');}
 
 /* ---------- Input ---------- */
 function setLane(i){
