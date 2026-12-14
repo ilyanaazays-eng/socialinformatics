@@ -87,37 +87,37 @@ h1{margin:6px 0 10px;font:700 clamp(40px,8vw,84px)/.95 var(--f);letter-spacing:-
 
   <div id="hud" hidden>
     <div class="hrow">
-      <div class="hl"><button id="bPause" aria-label="Jeda">II</button><div class="chip" id="hQ">Soalan 1/10</div></div>
+      <div class="hl"><button id="bPause" aria-label="Pause">II</button><div class="chip" id="hQ">Question 1/10</div></div>
       <div class="hr"><div class="chip combo" id="hCombo" hidden></div><div class="chip" id="hScore">0</div><div class="chip lives" id="hLives"></div></div>
     </div>
     <div id="qcard"><div id="qworld"></div><div id="qtext"></div><div id="opts" hidden></div></div>
   </div>
 
   <div id="toast" hidden><b id="tT"></b><span id="tW"></span></div>
-  <div id="hintbar" hidden><span class="h-key"><kbd>←</kbd> <kbd>→</kbd> atau <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> · ketik kiri / tengah / kanan skrin</span><span class="h-touch">Leret kiri / kanan, atau ketik pilihan jawapan di atas</span></div>
+  <div id="hintbar" hidden><span class="h-key"><kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> · tap the left / middle / right of the screen</span><span class="h-touch">Swipe left / right, or tap an answer above</span></div>
 
   <div class="ov" id="menu">
     <div class="wrap">
-      <div class="eyebrow">FCC123 · Basic ICT · Topik 3</div>
+      <div class="eyebrow">FCC123 · Basic ICT · Topic 3</div>
       <h1>ICT Gate Runner</h1>
-      <p class="lede">Terbang melalui get jawapan yang betul. Tiga dunia, satu misi: ulang kaji Logic Gate, Social Informatics dan Number System sambil mengelak jawapan salah.</p>
+      <p class="lede">Fly through the gate with the correct answer. Three worlds, one mission: revise Logic Gates, Social Informatics and Number Systems while dodging the wrong answers.</p>
       <div class="how">
-        <span><kbd>←</kbd> <kbd>→</kbd> atau <kbd>A</kbd> <kbd>D</kbd> tukar lorong</span>
-        <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pilih lorong terus</span>
-        <span>Telefon: leret kiri / kanan, atau ketik pilihan jawapan</span>
-        <span>3 nyawa · kombo beri bonus markah</span>
+        <span><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> change lane</span>
+        <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> jump straight to a lane</span>
+        <span>Phone: swipe left / right, or tap an answer</span>
+        <span>3 lives · combos earn bonus points</span>
       </div>
       <div class="cards" id="cards"></div>
-      <div class="foot"><button class="btn" id="bSound">Bunyi: Hidup</button><span>Soalan berdasarkan nota Topik 3 (I, II, III). Tekan <kbd>P</kbd> untuk jeda.</span></div>
-      <div id="nogl" hidden>WebGL tidak disokong oleh pelayar ini. Cuba Chrome, Edge atau Safari terkini.</div>
+      <div class="foot"><button class="btn" id="bSound">Sound: On</button><span>Questions are based on the Topic 3 notes (I, II, III). Press <kbd>P</kbd> to pause.</span></div>
+      <div id="nogl" hidden>WebGL is not supported by this browser. Try the latest Chrome, Edge or Safari.</div>
     </div>
   </div>
 
   <div class="ov" id="pause" hidden>
-    <div class="pbox center"><h2>Dijeda</h2>
-      <button class="btn pri" id="bResume">Sambung</button>
-      <button class="btn" id="bSound2">Bunyi: Hidup</button>
-      <button class="btn" id="bQuit">Keluar ke menu</button>
+    <div class="pbox center"><h2>Paused</h2>
+      <button class="btn pri" id="bResume">Resume</button>
+      <button class="btn" id="bSound2">Sound: On</button>
+      <button class="btn" id="bQuit">Quit to menu</button>
     </div>
   </div>
 
@@ -127,9 +127,9 @@ h1{margin:6px 0 10px;font:700 clamp(40px,8vw,84px)/.95 var(--f);letter-spacing:-
       <h1 id="eTitle" style="font-size:clamp(34px,7vw,64px)"></h1>
       <div class="stars" id="eStars"></div>
       <div class="stats" id="eStats"></div>
-      <div class="rt" id="eRT">Ulang kaji soalan yang tersilap</div>
+      <div class="rt" id="eRT">Review the questions you missed</div>
       <ul class="review" id="eReview"></ul>
-      <div class="row"><button class="btn pri" id="bAgain">Main lagi</button><button class="btn" id="bMenu">Menu</button></div>
+      <div class="row"><button class="btn pri" id="bAgain">Play again</button><button class="btn" id="bMenu">Menu</button></div>
     </div>
   </div>
 </div>
@@ -203,10 +203,10 @@ number:[
 ]};
 
 const WORLDS={
-logic:{title:'Logic Gate',c1:'#22d3ee',c2:'#3b82f6',fog:0x04091c,glyph:'&',blurb:'AND, OR, NOT, XOR, Boolean expressions dan truth table.',chars:['0','1','AND','OR','NOT','XOR','A·B','A+B','Y']},
-social:{title:'Social Informatics',c1:'#f472b6',c2:'#fb923c',fog:0x14061a,glyph:'@',blurb:'Impak digital, inovasi teknologi dan cabaran masyarakat.',chars:['@','#','AI','VR','5G','Wi-Fi','GPS','EHR','Phishing']},
-number:{title:'Number System',c1:'#4ade80',c2:'#fbbf24',fog:0x03130b,glyph:'01',blurb:'Binary, octal, hexadecimal dan penukaran nombor.',chars:['0','1','2','7','A','B','F','16','101','FA','3B']},
-mixed:{title:'Cabaran Gabungan',c1:'#a78bfa',c2:'#22d3ee',fog:0x0a0620,glyph:'★',blurb:'12 soalan campuran daripada ketiga-tiga topik.',chars:['0','1','AND','@','AI','FA','VR','XOR','3B','5G']}
+logic:{title:'Logic Gate',c1:'#22d3ee',c2:'#3b82f6',fog:0x04091c,glyph:'&',blurb:'AND, OR, NOT, XOR, Boolean expressions and truth tables.',chars:['0','1','AND','OR','NOT','XOR','A·B','A+B','Y']},
+social:{title:'Social Informatics',c1:'#f472b6',c2:'#fb923c',fog:0x14061a,glyph:'@',blurb:'Digital impact, technology innovation and challenges in society.',chars:['@','#','AI','VR','5G','Wi-Fi','GPS','EHR','Phishing']},
+number:{title:'Number System',c1:'#4ade80',c2:'#fbbf24',fog:0x03130b,glyph:'01',blurb:'Binary, octal, hexadecimal and number conversion.',chars:['0','1','2','7','A','B','F','16','101','FA','3B']},
+mixed:{title:'Mixed Challenge',c1:'#a78bfa',c2:'#22d3ee',fog:0x0a0620,glyph:'★',blurb:'12 mixed questions from all three topics.',chars:['0','1','AND','@','AI','FA','VR','XOR','3B','5G']}
 };
 const LANE_COL=['#38bdf8','#c084fc','#fbbf24'];
 const LETTERS=['A','B','C'];
@@ -422,7 +422,7 @@ function sfx(k){
   if(k==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.09,i*.12));}
   if(k==='lose'){[392,330,262,196].forEach((f,i)=>tone(f,.3,'sawtooth',.06,i*.16));}
 }
-function setSound(m){muted=!m;const t='Bunyi: '+(muted?'Mati':'Hidup');$('#bSound').textContent=t;$('#bSound2').textContent=t;}
+function setSound(m){muted=!m;const t='Sound: '+(muted?'Off':'On');$('#bSound').textContent=t;$('#bSound2').textContent=t;}
 
 /* ---------- Game state ---------- */
 const state={mode:'menu',paused:false,key:'mixed',qs:[],idx:-1,cur:null,lane:1,score:0,lives:3,streak:0,bestStreak:0,right:0,wrong:[],speed:9,wait:0,endTimer:0,endWin:false,toastT:0,t:0};
@@ -445,7 +445,7 @@ function renderMenu(){
   const box=$('#cards');box.innerHTML='';
   Object.keys(WORLDS).forEach(k=>{
     const W=WORLDS[k],b=document.createElement('button');b.className='card';b.style.setProperty('--c',W.c1);b.style.setProperty('--c2',W.c2);
-    b.innerHTML='<span class="glyph">'+W.glyph+'</span><span class="ct">'+W.title+'</span><span class="cs">'+W.blurb+'</span><span class="cm"><span>'+(k==='mixed'?12:10)+' soalan</span><span>Terbaik '+(bests[k]||0)+'</span></span>';
+    b.innerHTML='<span class="glyph">'+W.glyph+'</span><span class="ct">'+W.title+'</span><span class="cs">'+W.blurb+'</span><span class="cm"><span>'+(k==='mixed'?12:10)+' questions</span><span>Best '+(bests[k]||0)+'</span></span>';
     b.addEventListener('click',()=>{unlockAudio();startGame(k);});
     box.appendChild(b);
   });
@@ -455,16 +455,16 @@ function startGame(key){
   clearGates();
   Object.assign(state,{key,qs:pickQuestions(key),idx:-1,cur:null,lane:1,score:0,lives:3,streak:0,bestStreak:0,right:0,wrong:[],speed:9.2,wait:1.4,endTimer:0,toastT:0,paused:false,t:0});
   buildEnv(key);
-  $('#qworld').textContent=WORLDS[key].title;$('#qtext').textContent='Bersedia…';$('#opts').hidden=true;
+  $('#qworld').textContent=WORLDS[key].title;$('#qtext').textContent='Get ready…';$('#opts').hidden=true;
   setMode('play');updateHud();
   $('#hintbar').hidden=false;
 }
 function updateHud(){
   const total=state.qs.length;
-  $('#hQ').textContent='Soalan '+Math.max(1,Math.min(state.idx+1,total))+'/'+total;
+  $('#hQ').textContent='Question '+Math.max(1,Math.min(state.idx+1,total))+'/'+total;
   $('#hScore').textContent=state.score;
   $('#hLives').innerHTML='♥'.repeat(state.lives)+'<span class="lost">'+'♥'.repeat(Math.max(0,3-state.lives))+'</span>';
-  const c=$('#hCombo');c.hidden=state.streak<2;c.textContent='Kombo ×'+state.streak;
+  const c=$('#hCombo');c.hidden=state.streak<2;c.textContent='Combo ×'+state.streak;
 }
 function spawn(){
   state.idx++;
@@ -506,12 +506,12 @@ function resolve(){
     state.streak++;state.bestStreak=Math.max(state.bestStreak,state.streak);
     const gain=100+Math.min(state.streak-1,5)*25;state.score+=gain;state.right++;
     burst(c.gates[c.correct].grp.position.clone(),0x4ade80,60);
-    toast(true,'Betul! +'+gain,c.q[4]);sfx('good');flash('good');
+    toast(true,'Correct! +'+gain,c.q[4]);sfx('good');flash('good');
   }else{
     state.lives--;state.streak=0;state.wrong.push(c.q);
     burst(c.gates[state.lane].grp.position.clone(),0xfb7185,50);
     burst(c.gates[c.correct].grp.position.clone(),0x4ade80,30);
-    shake=.6;toast(false,'Salah. Jawapan: '+c.q[1],c.q[4]);sfx('bad');flash('bad');
+    shake=.6;toast(false,'Wrong. Answer: '+c.q[1],c.q[4]);sfx('bad');flash('bad');
   }
   updateHud();markOpts();
   if(state.lives<=0){state.endTimer=2.2;state.endWin=false;}
@@ -526,18 +526,18 @@ function endGame(){
   const newBest=state.score>(bests[state.key]||0);
   if(newBest){bests[state.key]=state.score;saveBest();}
   $('#eWorld').textContent=W.title;
-  $('#eTitle').textContent=state.endWin?(acc>=.7?'Misi berjaya!':'Hampir berjaya'):'Nyawa habis';
+  $('#eTitle').textContent=state.endWin?(acc>=.7?'Mission complete!':'Almost there'):'Out of lives';
   $('#eStars').innerHTML=[0,1,2].map(i=>'<span class="'+(i<stars?'on':'')+'">★</span>').join('');
   $('#eStats').innerHTML=
-    '<div class="stat"><b>'+state.score+'</b><span>Markah'+(newBest?' · Rekod baru':'')+'</span></div>'+
-    '<div class="stat"><b>'+state.right+'/'+total+'</b><span>Betul</span></div>'+
-    '<div class="stat"><b>×'+state.bestStreak+'</b><span>Kombo terbaik</span></div>';
+    '<div class="stat"><b>'+state.score+'</b><span>Score'+(newBest?' · New best':'')+'</span></div>'+
+    '<div class="stat"><b>'+state.right+'/'+total+'</b><span>Correct</span></div>'+
+    '<div class="stat"><b>×'+state.bestStreak+'</b><span>Best combo</span></div>';
   const ul=$('#eReview');ul.innerHTML='';
   const missed=state.wrong.slice();
   // questions never reached (lives ran out) are not listed
-  $('#eRT').textContent=missed.length?'Ulang kaji soalan yang tersilap':'Tiada kesilapan. Sempurna!';
+  $('#eRT').textContent=missed.length?'Review the questions you missed':'No mistakes. Perfect!';
   $('#eRT').hidden=false;
-  missed.forEach(q=>{const li=document.createElement('li');li.innerHTML='<span class="q">'+esc(q[0])+'</span><span class="a">Jawapan: '+esc(q[1])+'</span><span class="w">'+esc(q[4])+'</span>';ul.appendChild(li);});
+  missed.forEach(q=>{const li=document.createElement('li');li.innerHTML='<span class="q">'+esc(q[0])+'</span><span class="a">Answer: '+esc(q[1])+'</span><span class="w">'+esc(q[4])+'</span>';ul.appendChild(li);});
   sfx(state.endWin&&acc>=.7?'win':'lose');
   renderMenu();
 }
