@@ -1,0 +1,658 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>ICT Gate Runner</title>
+<meta name="claude:search" content="A 3D arcade quiz game in the browser. Fly a ship through one of three answer gates to answer questions on Logic Gates, Social Informatics and Number Systems (binary, octal, hexadecimal), with lives, combos and a review of missed questions. Similar to a 3D lane runner or endless runner with quiz questions; made for FCC123 Basic ICT revision.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-screen WebGL lane runner; glass HUD on top, menu and end screens as scrolling overlays */
+:root{--bg:#050816;--ink:#e9f0ff;--mut:#94a6d0;--line:rgba(150,180,255,.22);--glass:rgba(7,12,34,.78);--good:#4ade80;--bad:#fb7185;--gold:#fbbf24;--f:"Chakra Petch","Segoe UI",system-ui,sans-serif;--b:Inter,system-ui,"Segoe UI",sans-serif;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--b);overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#app{position:relative;height:100%;overflow:hidden;--wc:#22d3ee;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0}
+#flash.good{animation:fl .55s ease-out;background:radial-gradient(circle,transparent 40%,rgba(74,222,128,.45))}
+#flash.bad{animation:fl .6s ease-out;background:radial-gradient(circle,transparent 30%,rgba(251,113,133,.6))}
+@keyframes fl{from{opacity:1}to{opacity:0}}
+#hud{position:absolute;inset:0;pointer-events:none;padding-block:10px 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:10px;align-items:center}
+.hrow{width:100%;max-width:980px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hl,.hr{display:flex;gap:8px;align-items:center}
+.chip{background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font:600 15px var(--f);letter-spacing:.04em;backdrop-filter:blur(6px);white-space:nowrap}
+.chip.lives{letter-spacing:.12em;color:var(--bad)}
+.chip.lives .lost{color:rgba(255,255,255,.18)}
+.chip.combo{color:var(--gold);border-color:rgba(251,191,36,.5)}
+#bPause{pointer-events:auto;background:var(--glass);border:1px solid var(--line);border-radius:10px;width:40px;height:36px;font:700 14px var(--f);letter-spacing:.1em}
+#qcard{width:100%;max-width:880px;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 16px 12px;backdrop-filter:blur(8px)}
+#qworld{font:600 11px var(--f);letter-spacing:.16em;text-transform:uppercase;color:var(--wc)}
+#qtext{font:600 clamp(16px,2.6vw,24px)/1.3 var(--f);margin-top:2px;text-wrap:balance}
+#toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(92%,660px);background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;pointer-events:none;backdrop-filter:blur(8px)}
+#toast.good{border-color:var(--good)}#toast.bad{border-color:var(--bad)}
+#tT{font:700 18px var(--f)}#toast.good #tT{color:var(--good)}#toast.bad #tT{color:var(--bad)}
+#tW{font-size:14px;color:var(--ink);opacity:.92}
+#hintbar{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:13px;color:var(--mut);pointer-events:none;padding:0 16px}
+kbd{font:600 12px var(--f);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.ov{position:absolute;inset:0;z-index:5;display:flex;padding-block:22px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:radial-gradient(ellipse at 50% 25%,rgba(5,8,22,.4),rgba(5,8,22,.9))}
+.ov>.wrap{margin:auto;width:100%;max-width:1040px}
+.eyebrow{font:600 12px var(--f);letter-spacing:.2em;text-transform:uppercase;color:#22d3ee}
+h1{margin:6px 0 10px;font:700 clamp(40px,8vw,84px)/.95 var(--f);letter-spacing:-.01em;text-wrap:balance}
+.lede{max-width:54ch;color:var(--mut);margin:0 0 18px;font-size:16px}
+.how{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 22px;color:var(--mut);font-size:13.5px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:14px}
+.card{--c:#22d3ee;text-align:left;display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(8px);transition:transform .18s,box-shadow .18s,border-color .18s;min-width:0}
+.card:hover,.card:focus-visible{transform:translateY(-4px);border-color:var(--c);box-shadow:0 14px 44px -14px var(--c)}
+.glyph{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font:700 22px var(--f);color:#061030;background:linear-gradient(135deg,var(--c),var(--c2));margin-bottom:6px}
+.ct{font:700 20px var(--f)}
+.cs{color:var(--mut);font-size:13.5px;flex:1}
+.cm{display:flex;justify-content:space-between;gap:8px;font:600 12px var(--f);letter-spacing:.06em;text-transform:uppercase;color:var(--c);margin-top:6px}
+.foot{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:20px;color:var(--mut);font-size:13px}
+.btn{padding:11px 20px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);font:600 15px var(--f);letter-spacing:.03em}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn.pri{background:#e9f0ff;color:#061030;border-color:transparent}
+.btn.pri:hover{background:#fff}
+.center{text-align:center}
+.pbox{max-width:420px;margin:auto;background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.pbox h2{margin:0;font:700 30px var(--f)}
+.stars{font-size:40px;letter-spacing:.12em;color:rgba(255,255,255,.16)}
+.stars .on{color:var(--gold)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.stat{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.stat b{display:block;font:700 26px var(--f);font-variant-numeric:tabular-nums}
+.stat span{font:600 11px var(--f);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.review{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:10px;text-align:left}
+.review li{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.review .q{font:600 15px var(--f)}
+.review .a{color:var(--good);font-size:14px}
+.review .w{color:var(--mut);font-size:13.5px}
+.rt{font:600 12px var(--f);letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin:18px 0 8px;text-align:left}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#nogl{color:var(--bad);margin-top:12px}
+#opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.opt{--lc:#38bdf8;display:flex;gap:8px;align-items:flex-start;text-align:left;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);pointer-events:auto;min-width:0;font:500 clamp(12px,1.4vw,14px)/1.3 var(--b);overflow-wrap:anywhere;transition:border-color .15s,background .15s;touch-action:manipulation}
+.opt i{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:700 12px var(--f);font-style:normal;background:var(--lc);color:#061030}
+.opt.sel{border-color:var(--lc);background:rgba(255,255,255,.13)}
+.opt.ok{border-color:var(--good);background:rgba(74,222,128,.16)}
+.opt.no{border-color:var(--bad);background:rgba(251,113,133,.16)}
+.h-touch{display:none}
+@media (pointer:coarse){.h-key{display:none}.h-touch{display:inline}}
+@media (max-width:640px){#opts{grid-template-columns:1fr;gap:6px}.opt{padding:6px 10px}}
+@media (max-height:480px){#hud{gap:6px;padding-top:6px}#qcard{padding:6px 12px 8px}#qtext{font-size:15px}#opts{margin-top:6px}.chip{padding:3px 10px;font-size:13px}#bPause{height:30px}.opt{padding:4px 8px}#toast{padding:6px 12px}#tT{font-size:15px}#tW{font-size:12.5px}}
+@media (prefers-reduced-motion:reduce){.card{transition:none}#flash.good,#flash.bad{animation:none}}
+</style>
+
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="flash"></div>
+
+  <div id="hud" hidden>
+    <div class="hrow">
+      <div class="hl"><button id="bPause" aria-label="Jeda">II</button><div class="chip" id="hQ">Soalan 1/10</div></div>
+      <div class="hr"><div class="chip combo" id="hCombo" hidden></div><div class="chip" id="hScore">0</div><div class="chip lives" id="hLives"></div></div>
+    </div>
+    <div id="qcard"><div id="qworld"></div><div id="qtext"></div><div id="opts" hidden></div></div>
+  </div>
+
+  <div id="toast" hidden><b id="tT"></b><span id="tW"></span></div>
+  <div id="hintbar" hidden><span class="h-key"><kbd>←</kbd> <kbd>→</kbd> atau <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> · ketik kiri / tengah / kanan skrin</span><span class="h-touch">Leret kiri / kanan, atau ketik pilihan jawapan di atas</span></div>
+
+  <div class="ov" id="menu">
+    <div class="wrap">
+      <div class="eyebrow">FCC123 · Basic ICT · Topik 3</div>
+      <h1>ICT Gate Runner</h1>
+      <p class="lede">Terbang melalui get jawapan yang betul. Tiga dunia, satu misi: ulang kaji Logic Gate, Social Informatics dan Number System sambil mengelak jawapan salah.</p>
+      <div class="how">
+        <span><kbd>←</kbd> <kbd>→</kbd> atau <kbd>A</kbd> <kbd>D</kbd> tukar lorong</span>
+        <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pilih lorong terus</span>
+        <span>Telefon: leret kiri / kanan, atau ketik pilihan jawapan</span>
+        <span>3 nyawa · kombo beri bonus markah</span>
+      </div>
+      <div class="cards" id="cards"></div>
+      <div class="foot"><button class="btn" id="bSound">Bunyi: Hidup</button><span>Soalan berdasarkan nota Topik 3 (I, II, III). Tekan <kbd>P</kbd> untuk jeda.</span></div>
+      <div id="nogl" hidden>WebGL tidak disokong oleh pelayar ini. Cuba Chrome, Edge atau Safari terkini.</div>
+    </div>
+  </div>
+
+  <div class="ov" id="pause" hidden>
+    <div class="pbox center"><h2>Dijeda</h2>
+      <button class="btn pri" id="bResume">Sambung</button>
+      <button class="btn" id="bSound2">Bunyi: Hidup</button>
+      <button class="btn" id="bQuit">Keluar ke menu</button>
+    </div>
+  </div>
+
+  <div class="ov" id="end" hidden>
+    <div class="wrap center" style="max-width:720px">
+      <div class="eyebrow" id="eWorld"></div>
+      <h1 id="eTitle" style="font-size:clamp(34px,7vw,64px)"></h1>
+      <div class="stars" id="eStars"></div>
+      <div class="stats" id="eStats"></div>
+      <div class="rt" id="eRT">Ulang kaji soalan yang tersilap</div>
+      <ul class="review" id="eReview"></ul>
+      <div class="row"><button class="btn pri" id="bAgain">Main lagi</button><button class="btn" id="bMenu">Menu</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const FONT='"Chakra Petch","Segoe UI",system-ui,sans-serif';
+const $=s=>document.querySelector(s);
+const rand=(a,b)=>a+Math.random()*(b-a);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- Question banks: [question, correct, wrong1, wrong2, explanation] ---------- */
+const BANK={
+logic:[
+['Which logic gate gives output 1 only when BOTH inputs are 1?','AND gate','OR gate','XOR gate','AND needs every input to be 1. If either input is 0, the output is 0.'],
+['Y = A + B. What is the output when A = 0 and B = 1?','1','0','10','In Boolean algebra, + means OR, so 0 OR 1 gives 1.'],
+['A NOT gate receives input 1. What is the output?','0','1','Undefined','NOT reverses the input: 1 becomes 0 and 0 becomes 1.'],
+['Which gate outputs 1 when its two inputs are DIFFERENT?','XOR gate','AND gate','NOT gate','XOR means exclusive OR: output 1 only when exactly one input is 1.'],
+['How many rows does a truth table with 3 inputs have?','8 rows','6 rows','9 rows','Rows = 2ⁿ. With n = 3 inputs, that is 2³ = 8.'],
+['In Boolean algebra, what does the plus sign (+) mean?','OR operation','Normal addition','AND operation','The + sign represents OR, not arithmetic addition.'],
+['What does Y = A · B represent?','A AND B','A OR B','A XOR B','The dot (·) is the AND operation.'],
+['Which gate simply reverses the input value?','NOT gate','OR gate','XOR gate','NOT turns 0 into 1 and 1 into 0. It is the only one of the four with a single input.'],
+['OR gate: A = 0 and B = 0. What is Y?','0','1','Undefined','OR gives 1 when at least one input is 1. Both are 0, so Y = 0.'],
+['XOR gate: A = 1 and B = 1. What is Y?','0','1','11','The inputs are the same, so XOR outputs 0.'],
+['A student enters the lab only with a valid card AND lecturer permission. Which gate?','AND gate','OR gate','NOT gate','Both conditions must be 1 for access to be granted, which is an AND gate.'],
+['A warning light is ON when a machine is NOT operating. Which gate?','NOT gate','AND gate','XOR gate','Machine = 1 gives light = 0, and machine = 0 gives light = 1. That is NOT.'],
+['In digital logic, what does binary value 1 mean?','TRUE / ON','FALSE / OFF','Unknown','Logic gates use two values: 0 = FALSE/OFF and 1 = TRUE/ON.'],
+['Login works with a university email OR a student ID. Which gate?','OR gate','AND gate','XOR gate','Either login method is enough, so at least one input must be 1: OR.'],
+['What are the three basic parts of a logic gate?','Input, logic operation, output','Memory, screen, keyboard','Hardware, software, network','A gate takes input, applies a logic operation, and produces one output.'],
+['Which Boolean expression is the XOR gate?','Y = A ⊕ B','Y = A · B','Y = A + B','⊕ is XOR. The dot is AND and + is OR.']
+],
+social:[
+['Social Informatics is the study of...','How people and society interact with ICT','How to build computer hardware','How to write programs','It studies how people, society and organisations use technology and how technology affects them.'],
+['Which of these is a NEGATIVE impact of digital systems?','Cyberbullying','Faster communication','Flexible learning','Cyberbullying, privacy issues, cybercrime, addiction, job displacement and the digital divide are negative impacts.'],
+['What is the digital divide?','Gap between people with and without digital access','A fault in a digital device','Speed difference between two networks','It is the gap between those who have access to digital technology and those with limited or none.'],
+['A patient consults a doctor by video call. Which innovation is this?','Telemedicine','Wearable device','GPS','Telemedicine lets you consult doctors by video call without visiting the hospital.'],
+['A student explores the human body in a virtual lab. Which technology?','Virtual Reality (VR)','Electronic ticketing','Ride-hailing app','VR creates immersive virtual labs and simulations.'],
+['Fake messages or websites designed to steal personal information are called...','Phishing','Malware','Hacking','Phishing tricks users into giving away personal details.'],
+['Which habit helps protect you from cyber threats?','Enable two-factor authentication','Reuse one password everywhere','Click unknown links','Two-factor authentication, strong unique passwords and updates protect you.'],
+['Digital literacy is the ability to...','Use technology effectively, safely and responsibly','Repair any computer','Type very fast','Digital literacy means using digital technology effectively, safely and responsibly.'],
+['A passenger books a ride and finds the driver on a mobile app. Which innovation?','Ride-hailing application','Telemedicine','Electronic Health Records','Ride-hailing apps are a transportation innovation.'],
+['Sharing fake news is an example of which challenge?','Ethical issue','Privacy solution','Digital inclusion','Ethical issues cover fake news, plagiarism, copyright violations and cyberbullying.'],
+['Screen readers and captions support which goal?','Digital inclusion','Technology addiction','Job displacement','Digital inclusion means people of different abilities can access and benefit from technology.'],
+['Which is a factor that causes the digital divide?','Geographical location','Better data management','Faster communication','Factors include financial limitations, geographical location (rural coverage) and age differences.'],
+['Self-service kiosks replacing some cashier tasks show...','Job displacement','Cyberbullying','Cybercrime','Some jobs may be replaced by automated systems.'],
+['Spending too much time playing online games is called...','Technology addiction','Flexible learning','Economic opportunity','Excessive use of digital devices that affects daily life is technology addiction.'],
+['Wearable devices are used to track...','Health data such as heart rate','Bus timetables','Exam marks','Wearables are a healthcare innovation that track data such as heart rate.'],
+['What is malware?','Malicious software that harms systems','A type of antivirus','A social media app','Malware is malicious software that can damage systems or steal information.'],
+['Sensors and signals that manage traffic flow are called...','Smart traffic systems','Virtual reality','E-learning platforms','Smart traffic systems are a transportation innovation.']
+],
+number:[
+['Convert 45 (decimal) to binary.','101101','101011','110101','Divide by 2 repeatedly and read the remainders upward: 45₁₀ = 101101₂.'],
+['Convert 98 (decimal) to octal.','142','124','162','Divide by 8: 98 → 12 r2, 12 → 1 r4, 1 → 0 r1. Read upward: 142₈.'],
+['Convert 250 (decimal) to hexadecimal.','FA','AF','F5','250 ÷ 16 = 15 r10 (A), then 15 ÷ 16 = 0 r15 (F). Read upward: FA₁₆.'],
+['Convert 110101₂ to decimal.','53','51','57','32 + 16 + 0 + 4 + 0 + 1 = 53.'],
+['Convert 257₈ to decimal.','175','157','185','2×8² + 5×8¹ + 7×8⁰ = 128 + 40 + 7 = 175.'],
+['Convert 3B₁₆ to decimal. (B = 11)','59','47','38','3×16 + 11 = 48 + 11 = 59.'],
+['Which digits does the binary system use?','0 and 1','0 to 7','0 to 9 and A to F','Binary is base 2, so it only has the digits 0 and 1.'],
+['Which number system uses digits 0 to 7?','Octal','Binary','Hexadecimal','Octal is base 8, so its digits run from 0 to 7.'],
+['Which number system has base 16?','Hexadecimal','Octal','Binary','Hexadecimal uses 0–9 and A–F (A = 10 … F = 15).'],
+['In hexadecimal, what is the decimal value of A?','10','11','9','A = 10, B = 11, C = 12, D = 13, E = 14, F = 15.'],
+['250 ÷ 16 gives quotient 15. What is the remainder?','10 (A)','15 (F)','0','16 × 15 = 240, and 250 − 240 = 10, written A in hex.'],
+['Why are binary numbers important in computers?','Digital devices use two states: 0 and 1','Binary uses the letters A to F','Binary has base 10','Digital circuits are ON or OFF, which maps directly to 1 and 0.'],
+['A digital system processes information using...','Discrete signals, usually binary digits','Only analogue waves','Paper records','Computers and smartphones work with discrete signals represented by 0s and 1s.'],
+['How do you convert a decimal number to another base?','Divide by the base, read remainders upward','Multiply every digit by 10','Add all the digits together','Repeatedly divide by the new base, then read the remainders from bottom to top.'],
+['Convert 1010₂ to decimal.','10','12','6','8 + 0 + 2 + 0 = 10.'],
+['Convert 15 (decimal) to hexadecimal.','F','E','10','15 is below 16, so it is a single digit: F.']
+]};
+
+const WORLDS={
+logic:{title:'Logic Gate',c1:'#22d3ee',c2:'#3b82f6',fog:0x04091c,glyph:'&',blurb:'AND, OR, NOT, XOR, Boolean expressions dan truth table.',chars:['0','1','AND','OR','NOT','XOR','A·B','A+B','Y']},
+social:{title:'Social Informatics',c1:'#f472b6',c2:'#fb923c',fog:0x14061a,glyph:'@',blurb:'Impak digital, inovasi teknologi dan cabaran masyarakat.',chars:['@','#','AI','VR','5G','Wi-Fi','GPS','EHR','Phishing']},
+number:{title:'Number System',c1:'#4ade80',c2:'#fbbf24',fog:0x03130b,glyph:'01',blurb:'Binary, octal, hexadecimal dan penukaran nombor.',chars:['0','1','2','7','A','B','F','16','101','FA','3B']},
+mixed:{title:'Cabaran Gabungan',c1:'#a78bfa',c2:'#22d3ee',fog:0x0a0620,glyph:'★',blurb:'12 soalan campuran daripada ketiga-tiga topik.',chars:['0','1','AND','@','AI','FA','VR','XOR','3B','5G']}
+};
+const LANE_COL=['#38bdf8','#c084fc','#fbbf24'];
+const LETTERS=['A','B','C'];
+const SPAWN_Z=-62;
+
+/* ---------- Renderer ---------- */
+const app=$('#app'),canvas=$('#gl');
+let renderer;
+try{
+  renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+}catch(e){renderer=null;}
+if(!renderer){$('#nogl').hidden=false;}
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(62,1,0.1,230);
+const L={lane:3.2,gw:2.8,gr:.74,camZ:7.5,camY:3.5};
+function layout(){
+  const w=app.clientWidth||innerWidth,h=app.clientHeight||innerHeight;
+  if(renderer){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));renderer.setSize(w,h,false);}
+  const asp=w/h;camera.aspect=asp;
+  const port=asp<0.9;
+  camera.fov=port?72:62;L.camZ=port?9.2:7.5;L.camY=port?4.2:3.5;
+  camera.updateProjectionMatrix();
+  const halfW=Math.tan(camera.fov*Math.PI/360)*asp*L.camZ;
+  L.lane=Math.min(3.6,Math.max(1.2,(halfW-0.25)/1.44));L.gw=L.lane*.88;L.gr=port?1.2:.74;
+}
+const laneX=i=>(i-1)*L.lane;
+
+scene.add(new THREE.AmbientLight(0x93a4ff,0.75));
+const dl=new THREE.DirectionalLight(0xffffff,0.8);dl.position.set(3,6,5);scene.add(dl);
+
+/* ---------- Texture helpers ---------- */
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath();}
+function wrapText(x,text,maxW){const words=text.split(' ');const lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(x.measureText(t).width>maxW&&cur){lines.push(cur);cur=w;}else cur=t;}if(cur)lines.push(cur);return lines;}
+function answerTex(text,col,letter,ratio){
+  const W=640,H=Math.round(W*ratio),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(12,22,58,.95)');g.addColorStop(1,'rgba(4,8,26,.95)');
+  rr(x,10,10,W-20,H-20,34);x.fillStyle=g;x.fill();
+  x.lineWidth=8;x.strokeStyle=col;x.shadowColor=col;x.shadowBlur=22;x.stroke();x.shadowBlur=0;
+  x.beginPath();x.arc(68,68,38,0,7);x.fillStyle=col;x.fill();
+  x.fillStyle='#061030';x.font='700 44px '+FONT;x.textAlign='center';x.textBaseline='middle';x.fillText(letter,68,70);
+  let size=76,lines=[];
+  for(;size>=34;size-=4){x.font='700 '+size+'px '+FONT;lines=wrapText(x,text,W-90);if(lines.length*size*1.18<=H-150&&lines.every(l=>x.measureText(l).width<=W-90))break;}
+  if(size<34){size=34;x.font='700 34px '+FONT;lines=wrapText(x,text,W-90);}
+  x.fillStyle='#f4f8ff';x.textAlign='center';x.textBaseline='middle';
+  const lh=size*1.18,y0=(H+90)/2-(lines.length-1)*lh/2;
+  lines.forEach((l,i)=>x.fillText(l,W/2,y0+i*lh));
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;
+}
+const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
+const spriteCache=new Map();
+function textSpriteMat(text,color){
+  const k=text+color;let m=spriteCache.get(k);
+  if(!m){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');let s=78;x.font='700 '+s+'px '+FONT;
+    while(x.measureText(text).width>220&&s>20){s-=4;x.font='700 '+s+'px '+FONT;}
+    x.textAlign='center';x.textBaseline='middle';x.shadowColor=color;x.shadowBlur=18;x.fillStyle=color;x.fillText(text,128,66);x.fillText(text,128,66);
+    m=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,opacity:.85});spriteCache.set(k,m);}
+  return m;
+}
+function gridTex(W){
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  x.fillStyle='#050a1c';x.fillRect(0,0,128,128);
+  x.fillStyle=W.c1;x.globalAlpha=.9;x.fillRect(0,0,128,3);x.fillRect(0,0,3,128);
+  x.globalAlpha=.12;x.fillStyle=W.c2;x.fillRect(0,0,128,128);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;
+}
+function dashTex(){
+  const c=document.createElement('canvas');c.width=8;c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,8,32);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+}
+
+/* ---------- Player ship ---------- */
+const ship=new THREE.Group();
+const std=(c,e,ei)=>new THREE.MeshStandardMaterial({color:c,emissive:e||0,emissiveIntensity:ei||0,metalness:.6,roughness:.3});
+const body=new THREE.Mesh(new THREE.ConeGeometry(.42,2.1,6),std(0xdfe8ff));body.rotation.x=-Math.PI/2;ship.add(body);
+const wing=new THREE.Mesh(new THREE.BoxGeometry(2.3,.07,.8),std(0x9fb4ff,0x2233aa,.4));wing.position.z=.55;ship.add(wing);
+const fin=new THREE.Mesh(new THREE.BoxGeometry(.07,.5,.6),std(0xdfe8ff));fin.position.set(0,.3,.7);ship.add(fin);
+const cockpit=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),std(0x22d3ee,0x22d3ee,.9));cockpit.position.set(0,.2,-.1);cockpit.scale.set(1,.7,1.6);ship.add(cockpit);
+const eng=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x22d3ee,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));eng.position.z=1.3;eng.scale.setScalar(1.6);ship.add(eng);
+const sl=new THREE.PointLight(0x22d3ee,1.4,14);sl.position.set(0,.6,.8);ship.add(sl);
+ship.position.set(0,1.3,0);scene.add(ship);
+const blob=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({map:glowTex,color:0x22d3ee,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));
+blob.rotation.x=-Math.PI/2;blob.position.y=.05;scene.add(blob);
+function tintShip(c){const col=new THREE.Color(c);cockpit.material.color.copy(col);cockpit.material.emissive.copy(col);eng.material.color.copy(col);sl.color.copy(col);blob.material.color.copy(col);}
+
+/* ---------- Environment ---------- */
+let env=null;
+function disposeEnv(){
+  if(!env)return;
+  scene.remove(env.group);
+  env.group.traverse(o=>{if(o.isMesh||o.isPoints){o.geometry.dispose();if(o.material&&o.material.dispose)o.material.dispose();}});
+  env.tex.forEach(t=>t.dispose());env=null;
+}
+function buildEnv(key){
+  disposeEnv();
+  const W=WORLDS[key];
+  scene.background=new THREE.Color(W.fog);scene.fog=new THREE.FogExp2(W.fog,0.016);
+  const g=new THREE.Group();scene.add(g);
+  env={key,group:g,rings:[],decor:[],sprites:[],tex:[]};
+  const c1=new THREE.Color(W.c1),c2=new THREE.Color(W.c2);
+  const edge=L.lane*1.7+0.5;
+  // floor
+  env.floorTex=gridTex(W);env.floorTex.repeat.set(10,60);env.tex.push(env.floorTex);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,240),new THREE.MeshBasicMaterial({map:env.floorTex}));
+  floor.rotation.x=-Math.PI/2;floor.position.set(0,0,-100);g.add(floor);
+  // moving lane dashes
+  env.dashTex=dashTex();env.dashTex.repeat.set(1,30);env.tex.push(env.dashTex);
+  [-1,1].forEach(s=>{
+    const d=new THREE.Mesh(new THREE.PlaneGeometry(.14,240),new THREE.MeshBasicMaterial({map:env.dashTex,color:c1,transparent:true,opacity:.9,depthWrite:false}));
+    d.rotation.x=-Math.PI/2;d.position.set(s*L.lane/2,.03,-100);g.add(d);
+    const e=new THREE.Mesh(new THREE.PlaneGeometry(.22,240),new THREE.MeshBasicMaterial({color:c2,transparent:true,opacity:.8}));
+    e.rotation.x=-Math.PI/2;e.position.set(s*L.lane*1.5,.03,-100);g.add(e);
+  });
+  // tunnel rings
+  const hw=Math.max(7,L.lane*1.7+1.2),hh=7.5;
+  for(let i=0;i<14;i++){
+    const rg=new THREE.Group();const col=i%2?c1:c2;
+    const mat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.9});
+    const top=new THREE.Mesh(new THREE.BoxGeometry(hw*2+.2,.16,.16),mat);top.position.y=hh;
+    const l=new THREE.Mesh(new THREE.BoxGeometry(.16,hh,.16),mat);l.position.set(-hw,hh/2,0);
+    const r=new THREE.Mesh(new THREE.BoxGeometry(.16,hh,.16),mat);r.position.set(hw,hh/2,0);
+    rg.add(top,l,r);rg.position.z=6-i*9;g.add(rg);env.rings.push(rg);
+  }
+  // wireframe decor
+  for(let i=0;i<22;i++){
+    const k=key==='mixed'?['logic','social','number'][i%3]:key;
+    const geo=k==='logic'?new THREE.BoxGeometry(1.2,1.2,1.2):k==='social'?new THREE.IcosahedronGeometry(.9,0):new THREE.OctahedronGeometry(.95,0);
+    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:i%3?c1:c2,wireframe:true,transparent:true,opacity:.8}));
+    const side=i%2?1:-1;
+    m.position.set(side*(edge+rand(1.5,9)),rand(.8,8),rand(-110,8));
+    m.userData={side,spin:rand(.3,1.2)};g.add(m);env.decor.push(m);
+  }
+  // floating glyph sprites
+  for(let i=0;i<18;i++){
+    const t=W.chars[i%W.chars.length];
+    const sp=new THREE.Sprite(textSpriteMat(t,i%2?W.c1:W.c2));sp.scale.set(3.2,1.6,1);
+    const side=i%2?1:-1;
+    sp.position.set(side*(edge+rand(.5,8)),rand(1,8.5),rand(-110,8));
+    sp.userData={side,ph:rand(0,6)};g.add(sp);env.sprites.push(sp);
+  }
+  // star dust
+  const n=420,arr=new Float32Array(n*3);
+  for(let i=0;i<n;i++){arr[i*3]=rand(-34,34);arr[i*3+1]=rand(.2,22);arr[i*3+2]=rand(-115,10);}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(arr,3));
+  env.stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xcfe0ff,size:.16,transparent:true,opacity:.8,map:glowTex,depthWrite:false}));
+  g.add(env.stars);
+  tintShip(W.c1);app.style.setProperty('--wc',W.c1);
+}
+function scrollEnv(dt,s,t){
+  if(!env)return;
+  env.floorTex.offset.y+=s*dt/4;env.dashTex.offset.y+=s*dt/8;
+  for(const r of env.rings){r.position.z+=s*dt;if(r.position.z>12)r.position.z-=126;}
+  const edge=L.lane*1.7+0.5;
+  for(const m of env.decor){
+    m.position.z+=s*dt;m.rotation.x+=dt*m.userData.spin;m.rotation.y+=dt*m.userData.spin*.8;
+    if(m.position.z>12){m.position.z-=125;m.position.x=m.userData.side*(edge+rand(1.5,9));m.position.y=rand(.8,8);}
+  }
+  for(const sp of env.sprites){
+    sp.position.z+=s*dt;sp.position.y+=Math.sin(t*1.5+sp.userData.ph)*dt*.4;
+    if(sp.position.z>12){sp.position.z-=125;sp.position.x=sp.userData.side*(edge+rand(.5,8));sp.position.y=rand(1,8.5);}
+  }
+  const p=env.stars.geometry.attributes.position,a=p.array;
+  for(let i=0;i<a.length;i+=3){a[i+2]+=s*dt*.8;if(a[i+2]>12){a[i+2]-=125;a[i]=rand(-34,34);a[i+1]=rand(.2,22);}}
+  p.needsUpdate=true;
+}
+
+/* ---------- Gates, bursts ---------- */
+const gates=[];const bursts=[];
+function makeGate(lane,text){
+  const w=L.gw,h=w*L.gr,col=LANE_COL[lane];
+  const grp=new THREE.Group();
+  const tex=answerTex(text,col,LETTERS[lane],L.gr);
+  const panelMat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
+  const panel=new THREE.Mesh(new THREE.PlaneGeometry(w,h),panelMat);grp.add(panel);
+  const frame=new THREE.MeshBasicMaterial({color:col,transparent:true});
+  const t=.14;
+  const bars=[[0,h/2,w+t,t],[0,-h/2,w+t,t],[-w/2,0,t,h],[w/2,0,t,h]];
+  const geos=[];
+  bars.forEach(b=>{const bg=new THREE.BoxGeometry(b[2],b[3],.14);geos.push(bg);const m=new THREE.Mesh(bg,frame);m.position.set(b[0],b[1],0);grp.add(m);});
+  const padMat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false});
+  const padGeo=new THREE.PlaneGeometry(w,2.6);
+  const pad=new THREE.Mesh(padGeo,padMat);pad.rotation.x=-Math.PI/2;pad.position.y=-(.35+h/2)+.05;pad.position.z=0;grp.add(pad);
+  grp.position.set(laneX(lane),.35+h/2,SPAWN_Z);
+  scene.add(grp);
+  const G={grp,lane,panelMat,frame,padMat,tex,geos:[panel.geometry,padGeo,...geos],dim:false};
+  gates.push(G);return G;
+}
+function removeGate(G){
+  scene.remove(G.grp);G.tex.dispose();G.geos.forEach(g=>g.dispose());G.panelMat.dispose();G.frame.dispose();G.padMat.dispose();
+  gates.splice(gates.indexOf(G),1);
+}
+function burst(pos,color,n){
+  const arr=new Float32Array(n*3),vel=[];
+  for(let i=0;i<n;i++){arr[i*3]=pos.x;arr[i*3+1]=pos.y;arr[i*3+2]=pos.z;
+    vel.push(new THREE.Vector3(rand(-1,1),rand(-.2,1),rand(-1,1)).normalize().multiplyScalar(rand(2,7)));}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(arr,3));
+  const mat=new THREE.PointsMaterial({color,size:.55,map:glowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+  const pts=new THREE.Points(geo,mat);scene.add(pts);bursts.push({pts,vel,life:1});
+}
+
+/* ---------- Audio ---------- */
+let AC=null,muted=false;
+function unlockAudio(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){}}
+function tone(f,d,type,v,delay){
+  if(muted||!AC)return;
+  try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+(delay||0);
+    o.type=type||'sine';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v||.07,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);}catch(e){}
+}
+function sfx(k){
+  if(k==='move')tone(380,.05,'square',.025);
+  if(k==='good'){tone(660,.14,'triangle',.09);tone(880,.14,'triangle',.09,.09);tone(1175,.22,'triangle',.09,.18);}
+  if(k==='bad'){tone(220,.22,'sawtooth',.07);tone(150,.3,'sawtooth',.07,.12);}
+  if(k==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.09,i*.12));}
+  if(k==='lose'){[392,330,262,196].forEach((f,i)=>tone(f,.3,'sawtooth',.06,i*.16));}
+}
+function setSound(m){muted=!m;const t='Bunyi: '+(muted?'Mati':'Hidup');$('#bSound').textContent=t;$('#bSound2').textContent=t;}
+
+/* ---------- Game state ---------- */
+const state={mode:'menu',paused:false,key:'mixed',qs:[],idx:-1,cur:null,lane:1,score:0,lives:3,streak:0,bestStreak:0,right:0,wrong:[],speed:9,wait:0,endTimer:0,endWin:false,toastT:0,t:0};
+let shake=0;
+let bests={};
+try{bests=JSON.parse(localStorage.getItem('ictgr-best')||'{}')||{};}catch(e){bests={};}
+function saveBest(){try{localStorage.setItem('ictgr-best',JSON.stringify(bests));}catch(e){}}
+
+function pickQuestions(key){
+  if(key==='mixed')return shuffle([...shuffle(BANK.logic).slice(0,4),...shuffle(BANK.social).slice(0,4),...shuffle(BANK.number).slice(0,4)]);
+  return shuffle(BANK[key]).slice(0,10);
+}
+function setMode(m){
+  state.mode=m;
+  $('#menu').hidden=m!=='menu';$('#end').hidden=m!=='end';$('#pause').hidden=!(m==='play'&&state.paused);
+  $('#hud').hidden=m!=='play';
+  if(m!=='play'){$('#toast').hidden=true;$('#hintbar').hidden=true;}
+}
+function renderMenu(){
+  const box=$('#cards');box.innerHTML='';
+  Object.keys(WORLDS).forEach(k=>{
+    const W=WORLDS[k],b=document.createElement('button');b.className='card';b.style.setProperty('--c',W.c1);b.style.setProperty('--c2',W.c2);
+    b.innerHTML='<span class="glyph">'+W.glyph+'</span><span class="ct">'+W.title+'</span><span class="cs">'+W.blurb+'</span><span class="cm"><span>'+(k==='mixed'?12:10)+' soalan</span><span>Terbaik '+(bests[k]||0)+'</span></span>';
+    b.addEventListener('click',()=>{unlockAudio();startGame(k);});
+    box.appendChild(b);
+  });
+}
+function clearGates(){while(gates.length)removeGate(gates[0]);}
+function startGame(key){
+  clearGates();
+  Object.assign(state,{key,qs:pickQuestions(key),idx:-1,cur:null,lane:1,score:0,lives:3,streak:0,bestStreak:0,right:0,wrong:[],speed:9.2,wait:1.4,endTimer:0,toastT:0,paused:false,t:0});
+  buildEnv(key);
+  $('#qworld').textContent=WORLDS[key].title;$('#qtext').textContent='Bersedia…';$('#opts').hidden=true;
+  setMode('play');updateHud();
+  $('#hintbar').hidden=false;
+}
+function updateHud(){
+  const total=state.qs.length;
+  $('#hQ').textContent='Soalan '+Math.max(1,Math.min(state.idx+1,total))+'/'+total;
+  $('#hScore').textContent=state.score;
+  $('#hLives').innerHTML='♥'.repeat(state.lives)+'<span class="lost">'+'♥'.repeat(Math.max(0,3-state.lives))+'</span>';
+  const c=$('#hCombo');c.hidden=state.streak<2;c.textContent='Kombo ×'+state.streak;
+}
+function spawn(){
+  state.idx++;
+  if(state.idx>=state.qs.length)return;
+  const q=state.qs[state.idx];
+  const opts=shuffle([{t:q[1],ok:true},{t:q[2],ok:false},{t:q[3],ok:false}]);
+  const g=opts.map((o,i)=>makeGate(i,o.t));
+  state.cur={q,correct:opts.findIndex(o=>o.ok),gates:g,done:false};
+  state.speed=Math.min(14,9.2+state.idx*.35);
+  $('#qtext').textContent=q[0];
+  const ob=$('#opts');ob.hidden=false;ob.innerHTML='';
+  opts.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.className='opt';b.style.setProperty('--lc',LANE_COL[i]);b.innerHTML='<i>'+LETTERS[i]+'</i><span>'+esc(o.t)+'</span>';b.addEventListener('pointerdown',ev=>{ev.preventDefault();unlockAudio();setLane(i);});ob.appendChild(b);});
+  markOpts();
+  $('#toast').hidden=true;state.toastT=0;$('#hintbar').hidden=false;
+  updateHud();
+}
+function markOpts(){
+  const c=state.cur;
+  [...$('#opts').children].forEach((b,i)=>{
+    const done=!!(c&&c.done);
+    b.classList.toggle('sel',!done&&i===state.lane);
+    b.classList.toggle('ok',done&&i===c.correct);
+    b.classList.toggle('no',done&&i===state.lane&&i!==c.correct);
+  });
+}
+function toast(ok,t,w){
+  const el=$('#toast');el.className=ok?'good':'bad';$('#tT').textContent=t;$('#tW').textContent=w;el.hidden=false;state.toastT=3.0;$('#hintbar').hidden=true;
+}
+function flash(k){const f=$('#flash');f.className='';void f.offsetWidth;f.className=k;}
+function resolve(){
+  const c=state.cur;c.done=true;
+  const ok=state.lane===c.correct;
+  c.gates.forEach((g,i)=>{
+    if(i===c.correct)g.frame.color.set('#4ade80');
+    else if(i===state.lane)g.frame.color.set('#fb7185');
+    else g.dim=true;
+  });
+  if(ok){
+    state.streak++;state.bestStreak=Math.max(state.bestStreak,state.streak);
+    const gain=100+Math.min(state.streak-1,5)*25;state.score+=gain;state.right++;
+    burst(c.gates[c.correct].grp.position.clone(),0x4ade80,60);
+    toast(true,'Betul! +'+gain,c.q[4]);sfx('good');flash('good');
+  }else{
+    state.lives--;state.streak=0;state.wrong.push(c.q);
+    burst(c.gates[state.lane].grp.position.clone(),0xfb7185,50);
+    burst(c.gates[c.correct].grp.position.clone(),0x4ade80,30);
+    shake=.6;toast(false,'Salah. Jawapan: '+c.q[1],c.q[4]);sfx('bad');flash('bad');
+  }
+  updateHud();markOpts();
+  if(state.lives<=0){state.endTimer=2.2;state.endWin=false;}
+  else if(state.idx>=state.qs.length-1){state.endTimer=3.2;state.endWin=true;}
+  else state.wait=3.0;
+}
+function endGame(){
+  setMode('end');
+  const total=state.qs.length,acc=total?state.right/total:0;
+  const stars=state.endWin?(acc>=.9?3:acc>=.7?2:1):(state.right>=total*.4?1:0);
+  const W=WORLDS[state.key];
+  const newBest=state.score>(bests[state.key]||0);
+  if(newBest){bests[state.key]=state.score;saveBest();}
+  $('#eWorld').textContent=W.title;
+  $('#eTitle').textContent=state.endWin?(acc>=.7?'Misi berjaya!':'Hampir berjaya'):'Nyawa habis';
+  $('#eStars').innerHTML=[0,1,2].map(i=>'<span class="'+(i<stars?'on':'')+'">★</span>').join('');
+  $('#eStats').innerHTML=
+    '<div class="stat"><b>'+state.score+'</b><span>Markah'+(newBest?' · Rekod baru':'')+'</span></div>'+
+    '<div class="stat"><b>'+state.right+'/'+total+'</b><span>Betul</span></div>'+
+    '<div class="stat"><b>×'+state.bestStreak+'</b><span>Kombo terbaik</span></div>';
+  const ul=$('#eReview');ul.innerHTML='';
+  const missed=state.wrong.slice();
+  // questions never reached (lives ran out) are not listed
+  $('#eRT').textContent=missed.length?'Ulang kaji soalan yang tersilap':'Tiada kesilapan. Sempurna!';
+  $('#eRT').hidden=false;
+  missed.forEach(q=>{const li=document.createElement('li');li.innerHTML='<span class="q">'+esc(q[0])+'</span><span class="a">Jawapan: '+esc(q[1])+'</span><span class="w">'+esc(q[4])+'</span>';ul.appendChild(li);});
+  sfx(state.endWin&&acc>=.7?'win':'lose');
+  renderMenu();
+}
+function toMenu(){clearGates();state.paused=false;setMode('menu');buildEnv('mixed');}
+
+/* ---------- Input ---------- */
+function setLane(i){
+  if(state.mode!=='play'||state.paused)return;
+  i=Math.max(0,Math.min(2,i));
+  if(i!==state.lane){state.lane=i;sfx('move');markOpts();}
+}
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(['arrowleft','arrowright',' ','arrowup','arrowdown'].includes(k)&&state.mode==='play')e.preventDefault();
+  if(state.mode==='play'&&!state.paused){
+    if(k==='arrowleft'||k==='a')setLane(state.lane-1);
+    else if(k==='arrowright'||k==='d')setLane(state.lane+1);
+    else if(k==='1'||k==='2'||k==='3')setLane(+k-1);
+    else if(k==='escape'||k==='p')pauseGame();
+  }else if(state.mode==='play'&&state.paused&&(k==='escape'||k==='p'))resumeGame();
+  if(k==='m'){unlockAudio();setSound(muted);}
+});
+let pd=null;
+app.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button,.ov'))return;
+  unlockAudio();
+  if(state.mode!=='play'||state.paused)return;
+  pd={x:e.clientX,moved:false};
+});
+app.addEventListener('pointermove',e=>{
+  if(!pd||state.mode!=='play'||state.paused)return;
+  const dx=e.clientX-pd.x;
+  if(Math.abs(dx)>34){setLane(state.lane+(dx>0?1:-1));pd.x=e.clientX;pd.moved=true;}
+});
+app.addEventListener('pointerup',e=>{
+  if(pd&&!pd.moved&&state.mode==='play'&&!state.paused){
+    const r=app.getBoundingClientRect(),f=(e.clientX-r.left)/r.width;
+    setLane(f<.34?0:f>.66?2:1);
+  }
+  pd=null;
+});
+app.addEventListener('pointercancel',()=>{pd=null;});
+function pauseGame(){if(state.mode!=='play'||state.paused)return;state.paused=true;$('#pause').hidden=false;}
+function resumeGame(){state.paused=false;$('#pause').hidden=true;}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();});
+$('#bPause').addEventListener('click',()=>{unlockAudio();pauseGame();});
+$('#bResume').addEventListener('click',resumeGame);
+$('#bQuit').addEventListener('click',toMenu);
+$('#bAgain').addEventListener('click',()=>{unlockAudio();startGame(state.key);});
+$('#bMenu').addEventListener('click',toMenu);
+$('#bSound').addEventListener('click',()=>{unlockAudio();setSound(muted);});
+$('#bSound2').addEventListener('click',()=>{unlockAudio();setSound(muted);});
+
+/* ---------- Main loop ---------- */
+const camTarget=new THREE.Vector3();
+function update(dt){
+  state.t+=dt;
+  const playing=state.mode==='play';
+  const s=playing?state.speed:(state.mode==='end'?4:5.5);
+  scrollEnv(dt,s,state.t);
+  // gates
+  if(playing){
+    if(state.wait>0){state.wait-=dt;if(state.wait<=0)spawn();}
+    if(state.endTimer>0){state.endTimer-=dt;if(state.endTimer<=0)endGame();}
+    if(state.toastT>0){state.toastT-=dt;if(state.toastT<=0){$('#toast').hidden=true;if(state.endTimer<=0)$('#hintbar').hidden=false;}}
+  }
+  for(let i=gates.length-1;i>=0;i--){
+    const G=gates[i];G.grp.position.z+=(playing?s:s)*dt;
+    const z=G.grp.position.z,a=z>0?Math.max(0,1-z/4.5):1,d=G.dim?.35:1;
+    G.panelMat.opacity=a*d;G.frame.opacity=a*d;G.padMat.opacity=.28*a*d;
+    if(z>5)removeGate(G);
+  }
+  if(playing&&state.cur&&!state.cur.done&&state.cur.gates[0].grp.position.z>=0)resolve();
+  // ship
+  const tx=laneX(state.lane),dx=tx-ship.position.x;
+  ship.position.x+=dx*Math.min(1,dt*10);
+  ship.position.y=1.3+Math.sin(state.t*3)*.08;
+  ship.rotation.z=-dx*.22;ship.rotation.y=-dx*.08;
+  eng.scale.setScalar(1.5+Math.sin(state.t*40)*.15);
+  blob.position.x=ship.position.x;blob.scale.setScalar(1+Math.sin(state.t*6)*.05);
+  // bursts
+  for(let i=bursts.length-1;i>=0;i--){
+    const B=bursts[i];B.life-=dt*1.1;
+    const p=B.pts.geometry.attributes.position,a=p.array;
+    for(let j=0;j<B.vel.length;j++){a[j*3]+=B.vel[j].x*dt;a[j*3+1]+=B.vel[j].y*dt;a[j*3+2]+=B.vel[j].z*dt;B.vel[j].y-=6*dt;}
+    p.needsUpdate=true;B.pts.material.opacity=Math.max(0,B.life);
+    if(B.life<=0){scene.remove(B.pts);B.pts.geometry.dispose();B.pts.material.dispose();bursts.splice(i,1);}
+  }
+  // camera
+  shake=Math.max(0,shake-dt*1.8);
+  const sx=(Math.random()-.5)*shake*.5,sy=(Math.random()-.5)*shake*.4;
+  camera.position.set(ship.position.x*.35+sx,L.camY+sy,L.camZ);
+  camTarget.set(ship.position.x*.25,1.3,-14);camera.lookAt(camTarget);
+}
+let last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!renderer)return;
+  if(!state.paused)update(dt);
+  renderer.render(scene,camera);
+}
+
+/* ---------- Boot ---------- */
+let rsz=0;
+addEventListener('resize',()=>{
+  cancelAnimationFrame(rsz);
+  rsz=requestAnimationFrame(()=>{const pl=L.lane,pg=L.gr;layout();if(env&&(Math.abs(pl-L.lane)>.01||pg!==L.gr)){buildEnv(env.key);}gates.forEach(G=>G.grp.position.x=laneX(G.lane));});
+});
+layout();
+renderMenu();
+setSound(true);
+const boot=()=>{buildEnv('mixed');setMode('menu');requestAnimationFrame(loop);};
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(boot,boot);}else boot();
+})();
+</script>
+
+</body></html>
